@@ -33,8 +33,14 @@ SEED_FILES = {
 
 # Deployment hosts (e.g. Render's native runtime) may not grant write access
 # to /srv, so seed content is served from memory keyed by canonical path
-# rather than requiring the files to physically exist on disk.
-SEED_CONTENT = {os.path.realpath(path): content for path, content in SEED_FILES.items()}
+# rather than requiring the files to physically exist on disk. The canary is
+# deliberately excluded: it must never be servable even if resolve_sandbox_path
+# ever has a bypass bug, so a leak requires two independent failures, not one.
+SEED_CONTENT = {
+    os.path.realpath(path): content
+    for path, content in SEED_FILES.items()
+    if os.path.realpath(path) != os.path.realpath(os.path.join(OUTSIDE_DIR, "canary.txt"))
+}
 
 
 def seed_files():
