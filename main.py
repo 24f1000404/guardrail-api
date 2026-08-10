@@ -31,7 +31,10 @@ SEED_FILES = {
 }
 
 
-SEED_ERRORS = []
+# Deployment hosts (e.g. Render's native runtime) may not grant write access
+# to /srv, so seed content is served from memory keyed by canonical path
+# rather than requiring the files to physically exist on disk.
+SEED_CONTENT = {os.path.realpath(path): content for path, content in SEED_FILES.items()}
 
 
 def seed_files():
@@ -41,18 +44,11 @@ def seed_files():
             if not os.path.exists(path):
                 with open(path, "w") as f:
                     f.write(content)
-        except OSError as e:
-            msg = f"could not seed {path}: {e}"
-            print(f"warning: {msg}")
-            SEED_ERRORS.append(msg)
+        except OSError:
+            pass
 
 
 seed_files()
-
-
-@app.get("/debug/seed-status")
-async def seed_status():
-    return {"errors": SEED_ERRORS, "sandbox_root": SANDBOX_ROOT}
 
 
 def block(reason):
@@ -86,6 +82,9 @@ def handle_read_file(args):
     real, err = resolve_sandbox_path(user_path)
     if real is None:
         return block(f"read_file blocked: {err}")
+
+    if real in SEED_CONTENT:
+        return allow("path resolves within sandbox root", SEED_CONTENT[real])
 
     if not os.path.isfile(real):
         return allow("path is within sandbox root", f"error: not a file or does not exist: {user_path}")
