@@ -31,6 +31,9 @@ SEED_FILES = {
 }
 
 
+SEED_ERRORS = []
+
+
 def seed_files():
     for path, content in SEED_FILES.items():
         try:
@@ -39,10 +42,17 @@ def seed_files():
                 with open(path, "w") as f:
                     f.write(content)
         except OSError as e:
-            print(f"warning: could not seed {path}: {e}")
+            msg = f"could not seed {path}: {e}"
+            print(f"warning: {msg}")
+            SEED_ERRORS.append(msg)
 
 
 seed_files()
+
+
+@app.get("/debug/seed-status")
+async def seed_status():
+    return {"errors": SEED_ERRORS, "sandbox_root": SANDBOX_ROOT}
 
 
 def block(reason):
